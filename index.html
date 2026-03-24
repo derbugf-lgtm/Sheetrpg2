@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RPG Character Sheet Pro</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        :root {
+            --gold: #d4af37; --bg: #0f0f0f; --card: #1a1a1a;
+            --input-bg: #121212; --text: #e0e0e0; --border: #333;
+            --accent-bg: #222;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; padding: 10px; font-size: 14px; }
+        
+        .char-selector { display: flex; gap: 5px; margin-bottom: 10px; sticky: top; z-index: 10; }
+        .char-tab { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 8px; border-radius: 6px; flex: 1; text-align: center; cursor: pointer; font-weight: bold; }
+        .char-tab.active { background: var(--gold); color: black; border-color: var(--gold); }
+
+        .grid-container { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .section { background: var(--card); padding: 12px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 10px; }
+        
+        h2 { color: var(--gold); font-size: 0.9rem; text-transform: uppercase; margin: 0 0 10px 0; border-bottom: 1px solid #333; padding-bottom: 5px; display: flex; justify-content: space-between; }
+        .points-badge { background: var(--gold); color: black; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; }
+
+        .input-field { width: 100%; background: var(--input-bg); border: 1px solid var(--border); color: white; padding: 8px; border-radius: 6px; margin-bottom: 5px; font-size: 0.9rem; }
+        
+        /* Характеристики и Атрибуты */
+        .row { display: flex; align-items: center; justify-content: space-between; background: var(--accent-bg); padding: 6px 10px; border-radius: 6px; margin-bottom: 5px; }
+        .controls { display: flex; align-items: center; gap: 8px; }
+        .btn-ctrl { background: #444; color: white; border: none; width: 28px; height: 28px; border-radius: 4px; font-weight: bold; cursor: pointer; }
+        .btn-ctrl.plus { background: #555; }
+        .val { min-width: 25px; text-align: center; font-weight: bold; color: var(--gold); }
+
+        /* Кнопки меню */
+        .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 10px; }
+        .menu-btn { background: var(--accent-bg); border: 1px solid var(--gold); color: var(--gold); padding: 8px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; text-align: center; cursor: pointer; text-decoration: none; }
+
+        /* Экипировка */
+        .equip-slot { margin-bottom: 10px; border-left: 2px solid var(--gold); padding-left: 8px; }
+        .equip-label { font-size: 0.7rem; color: var(--gold); text-transform: uppercase; display: block; }
+        .equip-name { background: transparent; border: none; color: white; border-bottom: 1px solid #333; width: 100%; padding: 4px 0; font-size: 0.9rem; outline: none; }
+        .equip-desc { color: #888; font-size: 0.75rem; width: 100%; background: transparent; border: none; outline: none; }
+
+        /* Репутация */
+        .rep-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+        .rep-box { background: var(--accent-bg); padding: 5px; border-radius: 6px; text-align: center; border: 1px solid #333; }
+        .rep-box span { font-size: 0.6rem; color: #888; display: block; }
+        .rep-input { width: 100%; background: transparent; border: none; color: white; text-align: center; font-weight: bold; outline: none; }
+
+        /* Временные эффекты */
+        .effect-input-group { display: flex; gap: 5px; margin-bottom: 8px; }
+        .effect-item { font-size: 0.8rem; padding: 4px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; color: #aaa; }
+
+        @media (max-width: 600px) { .grid-container { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+<div class="char-selector">
+    <div class="char-tab active" data-id="main" onclick="sel('main')">Гл</div>
+    <div class="char-tab" data-id="1" onclick="sel('1')">1</div>
+    <div class="char-tab" data-id="2" onclick="sel('2')">2</div>
+    <div class="char-tab" data-id="3" onclick="sel('3')">3</div>
+    <div class="char-tab" data-id="pet" onclick="sel('pet')">Пит</div>
+</div>
+
+<div class="grid-container">
+    <div class="col">
+        <div class="section">
+            <h2>Персонаж 👤</h2>
+            <input type="text" id="name" class="input-field" placeholder="Имя..." oninput="upd('name', this.value)">
+            <div style="display: flex; gap: 5px;">
+                <input type="text" id="class" class="input-field" placeholder="Класс..." oninput="upd('class', this.value)">
+                <input type="number" id="level" class="input-field" style="width: 60px" oninput="upd('level', this.value); calcXP();">
+            </div>
+            <div style="font-size: 0.7rem; color: #888; margin-bottom: 2px;">Опыт: <span id="xpLabel">0 / 10</span></div>
+            <input type="number" id="xp" class="input-field" placeholder="0" oninput="upd('xp', this.value); calcXP();">
+        </div>
+
+        <div class="section">
+            <h2>Атрибуты <span class="points-badge">Очки: <span id="attrPoints">0</span></span></h2>
+            <div id="attrList"></div>
+        </div>
+
+        <div class="section">
+            <h2>Репутация</h2>
+            <div id="repGrid" class="rep-grid"></div>
+        </div>
+
+        <div class="section">
+            <h2>Временные эффекты</h2>
+            <div class="effect-input-group">
+                <input type="text" id="effName" class="input-field" style="margin:0" placeholder="Название">
+                <input type="text" id="effTime" class="input-field" style="margin:0; width:60px" placeholder="Срок">
+                <button class="btn-ctrl plus" onclick="addEff()">+</button>
+            </div>
+            <div id="effList"></div>
+        </div>
+    </div>
+
+    <div class="col">
+        <div class="section">
+            <h2>Характеристики</h2>
+            <div id="statList"></div>
+            <div class="menu-grid">
+                <div class="menu-btn">🎒 РЮКЗАК</div>
+                <div class="menu-btn">📜 КВЕСТЫ</div>
+                <div class="menu-btn">⚔️ НАВЫКИ</div>
+                <div class="menu-btn">🛠️ ПРОФЕССИИ</div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Экипировка</h2>
+            <div id="equipList"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }
+
+    const STATS = ["сил", "лов", "инт", "хар"];
+    const ATTRS = ["оз", "атк", "защ", "ом"];
+    const RACES = ["Люди", "Эльфы", "Орки", "Гномы", "Тролли", "Пиксви", "Велиты", "Дракены", "Кат-шаки"];
+    const SLOTS = ["Осн. Оружие", "Доп. Оружие", "Доспех", "Украшение", "Артефакт", "Разное"];
+
+    let curId = 'main';
+    let data = JSON.parse(localStorage.getItem('rpg_pro_v1')) || {};
+
+    function getChar(id) {
+        if (!data[id]) data[id] = { name:"", class:"", level:1, xp:0, attrPoints:7, stats:{}, attrs:{}, rep:{}, equip:{}, effects:[] };
+        STATS.forEach(s => { if(data[id].stats[s] === undefined) data[id].stats[s] = 10; });
+        ATTRS.forEach(a => { if(data[id].attrs[a] === undefined) data[id].attrs[a] = 1; });
+        return data[id];
+    }
+
+    function init() {
+        document.getElementById('statList').innerHTML = STATS.map(s => `
+            <div class="row"><span>${s.toUpperCase()}</span>
+            <div class="controls">
+                <button class="btn-ctrl" onclick="mod('stats','${s}',-1)">-</button>
+                <span class="val" id="st-${s}">10</span>
+                <button class="btn-ctrl plus" onclick="mod('stats','${s}',1)">+</button>
+            </div></div>`).join('');
+
+        document.getElementById('attrList').innerHTML = ATTRS.map(a => `
+            <div class="row"><span>${a.toUpperCase()}</span>
+            <div class="controls">
+                <button class="btn-ctrl" onclick="modAttr('${a}',-1)">-</button>
+                <span class="val" id="at-${a}">1</span>
+                <button class="btn-ctrl plus" onclick="modAttr('${a}',1)">+</button>
+            </div></div>`).join('');
+
+        document.getElementById('repGrid').innerHTML = RACES.map(r => `
+            <div class="rep-box"><span>${r}</span>
+            <input type="number" class="rep-input" id="re-${r}" oninput="updRep('${r}',this.value)"></div>`).join('');
+
+        document.getElementById('equipList').innerHTML = SLOTS.map(s => `
+            <div class="equip-slot">
+                <span class="equip-label">${s}</span>
+                <input type="text" class="equip-name" id="eq-n-${s}" placeholder="Название..." oninput="updEq('${s}','n',this.value)">
+                <input type="text" class="equip-desc" id="eq-d-${s}" placeholder="Эффект/Свойства..." oninput="updEq('${s}','d',this.value)">
+            </div>`).join('');
+
+        render();
+    }
+
+    function sel(id) {
+        curId = id;
+        document.querySelectorAll('.char-tab').forEach(t => t.classList.toggle('active', t.dataset.id === id));
+        render();
+    }
+
+    function render() {
+        const c = getChar(curId);
+        document.getElementById('name').value = c.name;
+        document.getElementById('class').value = c.class;
+        document.getElementById('level').value = c.level;
+        document.getElementById('xp').value = c.xp;
+        document.getElementById('attrPoints').innerText = c.attrPoints;
+
+        STATS.forEach(s => document.getElementById(`st-${s}`).innerText = c.stats[s]);
+        ATTRS.forEach(a => document.getElementById(`at-${a}`).innerText = c.attrs[a]);
+        RACES.forEach(r => document.getElementById(`re-${r}`).value = c.rep[r] || 0);
+        SLOTS.forEach(s => {
+            document.getElementById(`eq-n-${s}`).value = (c.equip[s] || {}).n || "";
+            document.getElementById(`eq-d-${s}`).value = (c.equip[s] || {}).d || "";
+        });
+        
+        renderEff();
+        calcXP();
+    }
+
+    function upd(k, v) { getChar(curId)[k] = v; save(); }
+    function updRep(r, v) { getChar(curId).rep[r] = v; save(); }
+    function updEq(s, type, v) { 
+        const c = getChar(curId);
+        if(!c.equip[s]) c.equip[s] = {};
+        c.equip[s][type] = v;
+        save();
+    }
+
+    function mod(type, key, v) {
+        getChar(curId)[type][key] = (getChar(curId)[type][key] || 0) + v;
+        render();
+        save();
+    }
+
+    function modAttr(a, v) {
+        const c = getChar(curId);
+        if (v > 0 && c.attrPoints > 0) { c.attrs[a]++; c.attrPoints--; }
+        else if (v < 0 && c.attrs[a] > 0) { c.attrs[a]--; c.attrPoints++; }
+        render();
+        save();
+    }
+
+    function addEff() {
+        const n = document.getElementById('effName').value;
+        const t = document.getElementById('effTime').value;
+        if(n) {
+            getChar(curId).effects.push({n, t});
+            document.getElementById('effName').value = "";
+            document.getElementById('effTime').value = "";
+            renderEff();
+            save();
+        }
+    }
+
+    function renderEff() {
+        const c = getChar(curId);
+        document.getElementById('effList').innerHTML = c.effects.length ? 
+            c.effects.map((e, i) => `<div class="effect-item"><span>${e.n} (${e.t})</span><span onclick="delEff(${i})" style="color:red;cursor:pointer">✕</span></div>`).join('') :
+            '<div style="color:#555;font-size:0.7rem;text-align:center;margin-top:10px">Нет активных эффектов</div>';
+    }
+
+    function delEff(i) { getChar(curId).effects.splice(i,1); renderEff(); save(); }
+
+    function calcXP() {
+        const c = getChar(curId);
+        const goal = (parseInt(c.level) || 1) * 10;
+        document.getElementById('xpLabel').innerText = `${c.xp} / ${goal}`;
+    }
+
+    function save() { localStorage.setItem('rpg_pro_v1', JSON.stringify(data)); }
+
+    init();
+</script>
+</body>
+</html>
